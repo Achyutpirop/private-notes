@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secret Notes</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef1f6;--card:#fff;--ink:#101828;--mute:#5b6474;--line:#c9d0dc;--go:#2147d9;--on:#fff;--bad:#b42318}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1220;--card:#171e30;--ink:#eef2fb;--mute:#9aa5bb;--line:#35405a;--go:#8ea6ff;--on:#0d1220;--bad:#ff9d94}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);border-top:5px solid var(--go);border-radius:6px;padding:24px}
+h1{font-size:1.6rem;margin:0 0 6px}
+p{color:var(--mute);margin:0 0 16px}
+input,textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:12px;margin-bottom:12px}
+.code{font:700 2rem ui-monospace,monospace;letter-spacing:.3em;text-align:center}
+button{width:100%;font:600 1rem system-ui,sans-serif;padding:13px;margin-bottom:10px;border-radius:4px;border:1px solid var(--go);background:var(--go);color:var(--on);cursor:pointer}
+button.alt{background:none;color:var(--ink);border-color:var(--line)}
+button.del{background:none;color:var(--bad);border-color:var(--bad)}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+#text{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+#msg{margin:6px 0 0;color:var(--ink);font-weight:600;text-align:center}
+[hidden]{display:none}
+
+/* vault theme */
+:root{color-scheme:dark;--bg:#07061a;--card:#100e2be6;--ink:#f1f0ff;--mute:#a9a6d6;--line:#3b3770;--go:#3df5d0;--on:#04201b;--bad:#ff6b9a}
+body{overflow-x:hidden}
+body::before{content:"";position:fixed;inset:-50%;z-index:-1;background:linear-gradient(#7b5cff22 1px,transparent 1px) 0 0/40px 40px,linear-gradient(90deg,#7b5cff22 1px,transparent 1px) 0 0/40px 40px;animation:drift 8s linear infinite}
+main{border:2px solid transparent;border-radius:22px;background:linear-gradient(var(--card),var(--card)) padding-box,conic-gradient(from var(--a),#3df5d0,#7b5cff,#ff4fd8,#3df5d0) border-box;box-shadow:0 0 60px #7b5cff55;animation:spin 6s linear infinite}
+@property --a{syntax:"<angle>";inherits:false;initial-value:0deg}
+h1{text-align:center;font-size:1.9rem;text-shadow:0 0 18px #7b5cff}
+p{text-align:center}
+#text{text-align:left}
+button{border-radius:12px;transition:transform .15s,box-shadow .15s}
+button:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 0 22px #3df5d088}
+button:active{transform:scale(.97)}
+input,textarea{border-radius:12px}
+input:focus,textarea:focus{outline:0;border-color:var(--go);box-shadow:0 0 18px #3df5d066}
+.code{color:var(--go);text-shadow:0 0 14px var(--go)}
+.dial{width:110px;height:110px;margin:0 auto 14px;border-radius:50%;border:8px dashed #7b5cff;display:grid;place-items:center;position:relative;animation:turn 14s linear infinite}
+.dial::after{content:"";width:46px;height:46px;border-radius:50%;background:var(--go);box-shadow:0 0 30px var(--go)}
+main>div:not([hidden]){animation:in .35s ease-out}
+.shake{animation:shake .4s!important}
+@keyframes spin{to{--a:360deg}}
+@keyframes turn{to{transform:rotate(360deg)}}
+@keyframes drift{to{transform:translate(40px,40px)}}
+@keyframes in{from{opacity:0;transform:scale(.92)}}
+@keyframes shake{25%{transform:translateX(-12px)}75%{transform:translateX(12px)}}
+@media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <div id="login" hidden>
+    <div class="dial" aria-hidden="true"></div>
+    <h1>Secret Notes</h1>
+    <p>No account needed.</p>
+    <button id="guest">Continue as guest</button>
+  </div>
+  <div id="home">
+    <div class="dial" aria-hidden="true"></div>
+    <h1>Secret Notes</h1>
+    <p>What would you like to do?</p>
+    <button data-go="write">Make a new note</button>
+    <button data-go="enter" class="alt">Enter a code</button>
+    <button id="out" class="alt">Exit guest mode</button>
+  </div>
+  <div id="write" hidden>
+    <h1>New note</h1>
+    <input id="nt" placeholder="Title" aria-label="Title" autocomplete="off">
+    <textarea id="nb" rows="7" placeholder="Write your note" aria-label="Note"></textarea>
+    <button id="save">Lock and save</button>
+    <button data-go="home" class="alt">Back</button>
+  </div>
+  <div id="made" hidden>
+    <h1>Your code</h1>
+    <p>Write it down now. It is shown only once.</p>
+    <p class="code" id="newcode"></p>
+    <button data-go="home">I saved it</button>
+  </div>
+  <div id="enter" hidden>
+    <h1>Open a note</h1>
+    <input id="key" class="code" inputmode="numeric" maxlength="6" placeholder="000000" aria-label="6-digit code" autocomplete="off">
+    <button id="open">Unlock</button>
+    <button data-go="home" class="alt">Back</button>
+  </div>
+  <div id="view" hidden>
+    <h1 id="title"></h1>
+    <p id="text"></p>
+    <button data-go="home">Lock note</button>
+    <button id="del" class="del">Delete note</button>
+  </div>
+  <p id="msg" role="status"></p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const STORE = 'secretNotes6', enc = new TextEncoder();
+const b64 = a => btoa(String.fromCharCode(...new Uint8Array(a)));
+const un = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const load = () => JSON.parse(localStorage.getItem(STORE) || '{}');
+const put = o => localStorage.setItem(STORE, JSON.stringify(o));
+const say = t => $('msg').textContent = t;
+let openId = null, timer, scramble, wrong = 0;
+
+// Digits spin, then lock in one by one
+function reveal(code) {
+  let step = 0;
+  scramble = setInterval(() => {
+    const done = Math.floor(++step / 4);
+    $('newcode').textContent = [...code].map((d, i) => i < done ? d : Math.floor(Math.random() * 10)).join('');
+    if (done >= 6) clearInterval(scramble);
+  }, 50);
+}
+
+function show(screen) {
+  ['login', 'home', 'write', 'made', 'enter', 'view'].forEach(s => $(s).hidden = s !== screen);
+  say('');
+  clearTimeout(timer);
+  clearInterval(scramble);
+  openId = null;
+  $('title').textContent = $('text').textContent = $('newcode').textContent = $('key').value = '';
+  $('del').textContent = 'Delete note';
+  if (screen === 'enter') $('key').focus();
+}
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => show(b.dataset.go));
+
+// Notes are saved in this browser
+const getNote = id => load()[id];
+const setNote = (id, note) => { const all = load(); all[id] = note; put(all); };
+const removeNote = id => { const all = load(); delete all[id]; put(all); };
+
+$('guest').onclick = () => show('home');
+$('out').onclick = () => show('login');
+show('login');
+
+// One key and one ID for each code
+async function derive(code) {
+  const base = await crypto.subtle.importKey('raw', enc.encode(code), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(STORE), iterations: 600000 }, base, 512);
+  const key = await crypto.subtle.importKey('raw', bits.slice(0, 32), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  return { key, id: b64(bits.slice(32)) };
+}
+function randomCode() {
+  const r = new Uint32Array(1);
+  do crypto.getRandomValues(r); while (r[0] >= 4294000000);
+  return String(r[0] % 1000000).padStart(6, '0');
+}
+
+$('save').onclick = async () => {
+  const t = $('nt').value.trim(), b = $('nb').value;
+  if (!b.trim()) return say('Write something in the note first.');
+  $('save').disabled = true;
+  say('Locking…');
+  try {
+    let code, k;
+    do { code = randomCode(); k = await derive(code); } while (await getNote(k.id));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k.key, enc.encode(JSON.stringify({ t, b })));
+    await setNote(k.id, { iv: b64(iv), data: b64(data) });
+    $('nt').value = $('nb').value = '';
+    show('made');
+    reveal(code);
+  } catch { say('Not saved. Check your connection or storage.'); }
+  $('save').disabled = false;
+};
+
+$('open').onclick = async () => {
+  const code = $('key').value;
+  if (!/^\d{6}$/.test(code)) return say('Enter all 6 digits.');
+  $('open').disabled = true;
+  say('Unlocking…');
+  let wait = 0;
+  try {
+    const k = await derive(code), note = await getNote(k.id);
+    if (!note) {
+      wrong++;
+      if (wrong >= 5) wait = 30000;
+      $('key').classList.add('shake');
+      setTimeout(() => $('key').classList.remove('shake'), 400);
+      say(wait ? 'Too many wrong codes. Wait 30 seconds.' : 'Wrong code. Try again.');
+    } else {
+      const o = JSON.parse(new TextDecoder().decode(
+        await crypto.subtle.decrypt({ name: 'AES-GCM', iv: un(note.iv) }, k.key, un(note.data))));
+      wrong = 0;
+      show('view');
+      openId = k.id;
+      $('title').textContent = o.t || 'Untitled';
+      $('text').textContent = o.b;
+      timer = setTimeout(() => show('home'), 120000);
+    }
+  } catch { say('Could not open the note.'); }
+  setTimeout(() => $('open').disabled = false, wait);
+};
+$('key').oninput = () => $('key').value = $('key').value.replace(/\D/g, '');
+$('key').onkeydown = e => { if (e.key === 'Enter' && !$('open').disabled) $('open').click(); };
+
+$('del').onclick = async () => {
+  if ($('del').textContent === 'Delete note') return $('del').textContent = 'Tap again to delete';
+  try {
+    await removeNote(openId);
+    show('home');
+    say('Note deleted.');
+  } catch { say('Could not delete the note.'); }
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden && openId) show('home'); });
+</script>
+</body>
+</html>
